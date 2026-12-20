@@ -98,13 +98,27 @@ def parse_contract(text: str) -> dict:
     if "total_price" not in data:
         raise ParseError("Avtomobil narxi/modeli topilmadi — qo'lda tekshiring")
 
-    # --- Boshlang'ich to'lov foizi ---
+    # --- Boshlang'ich to'lov foizi (shartnomada yozilgan) ---
+    # Diqqat: bu ko'pincha "30% dan kam bo'lmagan" kabi MINIMAL chegara bo'ladi,
+    # xaridor amalda ko'proq boshlang'ich to'lov qilgan bo'lishi mumkin — shuning
+    # uchun bu qiymatga ko'r-ko'rona ishonib bo'lmaydi, pastdagi to'lov jadvali
+    # orqali hisoblangan haqiqiy summa ustunroq qo'yiladi (pipeline/compute'da).
     down_pct = _search(r"умумий қийматининг\s*(\d+)\s*%\s*фоизи", text)
     data["down_pct"] = float(down_pct) / 100.0 if down_pct else None
 
     # --- Bo'lib to'lash muddati (oy) ---
     term = _search(r"(\d+)\s*\([^)]*\)\s*календар ой давомида", text)
     data["term_months"] = int(term) if term else None
+
+    # --- Oylik to'lov summasi (to'lov jadvalining birinchi qatoridan) ---
+    # Jadvaldagi har bir qator "<tartib_raqami> <kun.oy.yil> <summa>" ko'rinishida
+    # takrorlanadi (3 ustunli jadval bitta qatorga tekislanadi). Shuning uchun
+    # birinchi "kun.oy.yil summa" juftligini olish — bu aniq oylik to'lov miqdori,
+    # va undan haqiqiy moliyalashtirilgan (sug'urtalanadigan) summani hisoblash
+    # mumkin: umumiy_narx - (oylik_tolov * muddat_oy) = haqiqiy boshlang'ich to'lov.
+    # Bu usul shartnomada yozilgan "kamida X%" degan taxminiy foizdan ancha aniqroq.
+    monthly_payment_m = re.search(r"\d{2}\.\d{2}\.\d{4}\s+(\d+(?:\.\d+)?)", text)
+    data["monthly_payment"] = float(monthly_payment_m.group(1)) if monthly_payment_m else None
 
     # --- Xaridor manzili, telefoni, JSHSHIR (9-band, "ТОМОНЛАРНИНГ МАНЗИЛЛАРИ") ---
     # Bu bo'lim ikki ustunli jadval (Dилер | Харидор) bo'lib, PDF matnga

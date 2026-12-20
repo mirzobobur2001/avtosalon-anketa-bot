@@ -59,6 +59,15 @@ def process_contract_pdf(pdf_bytes: bytes, out_dir: str) -> dict:
             "Diqqat: shartnoma raqamidan xaridor toifasini (harbiy/oddiy) aniqlab bo'lmadi."
         )
 
+    stated_pct = contract_data.get("down_pct")
+    used_pct = insurance.get("down_pct")
+    if stated_pct is not None and used_pct is not None and abs(used_pct - stated_pct) > 0.02:
+        warnings.append(
+            f"Diqqat: xaridor shartnomada yozilgan {stated_pct*100:.0f}% dan farqli "
+            f"({used_pct*100:.1f}%) boshlang'ich to'lov qilgan (to'lov jadvali asosida "
+            f"hisoblandi). Summalar shunga mos tuzatildi, tekshirib chiqing."
+        )
+
     safe_name = "".join(
         c for c in contract_data["buyer_full_name"].split()[0] if c.isalnum()
     ) or "xaridor"

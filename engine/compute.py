@@ -12,8 +12,25 @@ HARBIY_RATE = 0.007  # 0.35% x 2 (fin risk + zalog)
 ODDIY_RATE = 0.008   # 0.4% x 2
 
 
-def _formula_fallback(price, down_pct, term_months, category):
-    financed = price * (1 - (down_pct or 0))
+def _financed_from_schedule(price, monthly_payment, term_months):
+    """To'lov jadvalidagi oylik to'lov summasidan haqiqiy moliyalashtirilgan
+    (sug'urtalanadigan) qoldiqni hisoblaydi: umumiy_narx - (oylik*muddat).
+
+    Bu shartnomada yozilgan "kamida X%" degan taxminiy foizdan ancha aniqroq,
+    chunki xaridor ko'pincha belgilangan minimal foizdan ko'proq boshlang'ich
+    to'lov qilgan bo'ladi — bunday holatda yozilgan % ishonchli emas, lekin
+    oylik to'lov jadvali har doim haqiqiy qoldiqni aks ettiradi."""
+    if not monthly_payment or not term_months:
+        return None
+    financed = monthly_payment * term_months
+    financed = round(financed / 1000.0) * 1000  # 1958333.33*48 kabi kasrlarni tekislash
+    if financed <= 0 or financed > price:
+        return None
+    return financed
+
+
+def _formula_fallback(price, down_pct, term_months, category, financed_override=None):
+    financed = financed_override if financed_override is not None else price * (1 - (down_pct or 0))
     rate = HARBIY_RATE if category == "harbiy" else ODDIY_RATE
     total_premium = financed * rate * ((term_months or 48) / 12)
     zalog = total_premium  # formula orqali fin_risk alohida ajratilmaydi
@@ -36,8 +53,18 @@ def compute_insurance(contract_data: dict) -> dict:
     down_pct = contract_data.get("down_pct")
     term_months = contract_data.get("term_months")
 
+    # To'lov jadvalidan hisoblangan haqiqiy moliyalashtirilgan summa bor bo'lsa,
+    # undan aniq boshlang'ich to'lov foizini chiqaramiz — jadval bilan solishtirish
+    # va formula fallback shu aniqroq % asosida ishlaydi.
+    financed_from_schedule = _financed_from_schedule(
+        price, contract_data.get("monthly_payment"), term_months
+    )
+    actual_down_pct = (
+        (price - financed_from_schedule) / price if financed_from_schedule is not None else down_pct
+    )
+
     if category == "harbiy":
-        row = find_harbiy_row(model, model, price, down_pct, term_months)
+        row = find_harbiy_row(model, model, price, actual_down_pct, term_months)
         if row:
             return {
                 "insured_sum": row["insured_sum"],
@@ -48,12 +75,11 @@ def compute_insurance(contract_data: dict) -> dict:
                 "down_pct": row["down_pct"],
                 "term_months": row["term_months"],
             }
-        return _formula_fallback(
-            price, contract_data.get("down_pct"), contract_data.get("term_months"), category
-        )
+        return _formula_fallback(price, actual_down_pct, term_months, category,
+                                  financed_override=financed_from_schedule)
 
     if category == "oddiy":
-        row = find_oddiy_row(model, price, down_pct, term_months)
+        row = find_oddiy_row(model, price, actual_down_pct, term_months)
         if row:
             return {
                 "insured_sum": row["insured_sum"],
@@ -64,13 +90,11 @@ def compute_insurance(contract_data: dict) -> dict:
                 "down_pct": row["down_pct"],
                 "term_months": row["term_months"],
             }
-        return _formula_fallback(
-            price, contract_data.get("down_pct"), contract_data.get("term_months"), category
-        )
+        return _formula_fallback(price, actual_down_pct, term_months, category,
+                                  financed_override=financed_from_schedule)
 
     # category noma'lum bo'lsa ham formula bilan taxminiy hisoblab, ogohlantiramiz
-    result = _formula_fallback(
-        price, contract_data.get("down_pct"), contract_data.get("term_months"), "oddiy"
-    )
+    result = _formula_fallback(price, actual_down_pct, term_months, "oddiy",
+                               financed_override=financed_from_schedule)
     result["source"] = "formula (toifa noma'lum — tekshiring!)"
     return result
