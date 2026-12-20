@@ -58,19 +58,13 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
             cd = result["contract_data"]
             ins = result["insurance"]
 
-            category_label = {"harbiy": "Harbiy xizmatchi", "oddiy": "Oddiy fuqaro"}.get(
-                cd.get("category"), "Noma'lum"
-            )
-
             caption_lines = [
                 f"✅ Shartnoma: {cd.get('contract_no')}",
                 f"Xaridor: {cd.get('buyer_full_name')}",
                 f"Avtomobil: {cd.get('vehicle_model')}",
                 f"Narx: {int(cd.get('total_price')):,} so'm",
-                f"Toifa: {category_label}",
                 f"Sug'urta summasi: {int(ins['insured_sum']):,} so'm",
-                f"Sug'urta badali (zalog): {int(ins['zalog']):,} so'm",
-                f"Manba: {ins['source']}",
+                f"Sug'urta badali: {int(ins['zalog']):,} so'm",
             ]
             if result["warnings"]:
                 caption_lines.append("")
