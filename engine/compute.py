@@ -33,6 +33,22 @@ def _round_up_1000(value):
     return math.ceil(value / 1000.0) * 1000
 
 
+def _round_up_50000_with_margin(value, min_margin=10_000):
+    """Oddiy mijozlar uchun (odatda bosh to'lovi standart % dan katta bo'lgan,
+    formula orqali taxminiy hisoblangan hollarda): avval eng yaqin 50.000
+    so'mgacha yuqoriga yaxlitlanadi; agar shu yaxlitlashdan hosil bo'lgan farq
+    juda kichik (10.000 so'mdan kam) bo'lsa, ko'proq sug'urta mukofoti olish
+    maqsadida yana bitta 50.000 so'mlik qadam qo'shiladi.
+
+    Masalan: 897.600 -> 900.000 (farq 2.400, kichik) -> +50.000 -> 950.000
+             737.600 -> 750.000 (farq 12.400, yetarli) -> 750.000 (o'zgarmaydi)
+    """
+    rounded = math.ceil(value / 50_000.0) * 50_000
+    if rounded - value < min_margin:
+        rounded += 50_000
+    return rounded
+
+
 def _formula_fallback(price, down_pct, term_months, category, financed_override=None):
     financed = financed_override if financed_override is not None else price * (1 - (down_pct or 0))
     rate = HARBIY_RATE if category == "harbiy" else ODDIY_RATE
@@ -42,6 +58,11 @@ def _formula_fallback(price, down_pct, term_months, category, financed_override=
         # Harbiylar uchun zalog har doim 1000 so'mgacha yuqoriga yaxlitlanadi —
         # jadvaldan topilganda ham, formula bilan taxminiy hisoblanganda ham.
         zalog = _round_up_1000(zalog)
+    else:
+        # Oddiy mijozlar uchun (bosh to'lov standart % dan farq qilgani sababli
+        # formula bilan hisoblanganda): 50.000 so'mgacha yaxlitlash + kerak
+        # bo'lsa qo'shimcha marja qadami.
+        zalog = _round_up_50000_with_margin(zalog)
     return {
         "insured_sum": financed,
         "zalog": zalog,
