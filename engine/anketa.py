@@ -47,6 +47,9 @@ def build_anketa(contract_data: dict, insurance: dict, out_path: str):
         f"Ўзбек сўмини ташкил этади, ва Суғурта қилдирувчи томонидан бир йўла тўланади. "
     )
 
+    diler_nomi = contract_data.get("diler_nomi") or "DRIVER`S VILLAGE"
+    set_cell_text(t.rows[2].cells[1], f"\"{diler_nomi}\" MAS'ULIYATI CHEKLANGAN JAMIYAT")
+
     set_cell_text(t.rows[1].cells[1], insured_line)
     set_cell_text(t.rows[7].cells[1], contract_data.get("vehicle_model", ""))
     set_cell_text(t.rows[8].cells[1], str(contract_data.get("vehicle_year", 2026)))
