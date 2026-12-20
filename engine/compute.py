@@ -29,11 +29,19 @@ def _financed_from_schedule(price, monthly_payment, term_months):
     return financed
 
 
+def _round_up_1000(value):
+    return math.ceil(value / 1000.0) * 1000
+
+
 def _formula_fallback(price, down_pct, term_months, category, financed_override=None):
     financed = financed_override if financed_override is not None else price * (1 - (down_pct or 0))
     rate = HARBIY_RATE if category == "harbiy" else ODDIY_RATE
     total_premium = financed * rate * ((term_months or 48) / 12)
     zalog = total_premium  # formula orqali fin_risk alohida ajratilmaydi
+    if category == "harbiy":
+        # Harbiylar uchun zalog har doim 1000 so'mgacha yuqoriga yaxlitlanadi —
+        # jadvaldan topilganda ham, formula bilan taxminiy hisoblanganda ham.
+        zalog = _round_up_1000(zalog)
     return {
         "insured_sum": financed,
         "zalog": zalog,
