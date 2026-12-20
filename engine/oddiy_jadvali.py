@@ -69,15 +69,24 @@ ODDIY_JADVALI = [
 ]
 
 
-def find_oddiy_row(brand_guess, price, tolerance=50_000):
+def find_oddiy_row(brand_guess, price, down_pct=None, term_months=None, tolerance=50_000):
     """Try to find a matching row by brand keyword and price (within
     tolerance so'm, since contract price may be typed slightly
-    differently)."""
+    differently).
+
+    Har bir yozuv ma'lum bir boshlang'ich to'lov % / muddat uchun hisoblangan
+    (masalan COBALT uchun 50%/24 oy). Agar shartnomada boshqacha % yoki muddat
+    ko'rsatilgan bo'lsa, bu yozuvni ishlatish noto'g'ri bo'ladi — shuning uchun
+    down_pct/term_months berilgan bo'lsa va mos kelmasa, bu qator rad etiladi."""
     brand_guess = (brand_guess or "").upper()
     best = None
     for row in ODDIY_JADVALI:
         if row["brand"] in brand_guess or brand_guess in row["brand"]:
             if abs(row["price"] - price) <= tolerance:
+                if down_pct is not None and abs(row["down_pct"] - down_pct) > 0.01:
+                    continue
+                if term_months is not None and row["term_months"] != term_months:
+                    continue
                 return row
             if best is None:
                 best = row

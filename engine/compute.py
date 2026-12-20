@@ -33,8 +33,11 @@ def compute_insurance(contract_data: dict) -> dict:
     price = contract_data["total_price"]
     model = contract_data.get("vehicle_model", "")
 
+    down_pct = contract_data.get("down_pct")
+    term_months = contract_data.get("term_months")
+
     if category == "harbiy":
-        row = find_harbiy_row(model, model, price)
+        row = find_harbiy_row(model, model, price, down_pct, term_months)
         if row:
             return {
                 "insured_sum": row["insured_sum"],
@@ -50,7 +53,7 @@ def compute_insurance(contract_data: dict) -> dict:
         )
 
     if category == "oddiy":
-        row = find_oddiy_row(model, price)
+        row = find_oddiy_row(model, price, down_pct, term_months)
         if row:
             return {
                 "insured_sum": row["insured_sum"],

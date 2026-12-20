@@ -44,7 +44,17 @@ def load_harbiy_jadvali(path=XLSX_PATH):
     return rows
 
 
-def find_harbiy_row(model_guess, modification_guess, price, tolerance=10_000):
+def find_harbiy_row(model_guess, modification_guess, price, down_pct=None, term_months=None,
+                     tolerance=10_000):
+    """Jadvaldan mos qatorni topadi.
+
+    Bir xil model/narx bir nechta boshlang'ich to'lov % va muddat variantiga ega
+    bo'lishi mumkin (masalan, xaridor shartnomada ko'rsatilgandan ko'proq
+    boshlang'ich to'lov qilgan bo'lishi mumkin). Shuning uchun, agar shartnomadan
+    down_pct aniqlangan bo'lsa, FAQAT o'sha % ga mos qatorlar ko'rib chiqiladi —
+    aks holda noto'g'ri (boshqa % uchun hisoblangan) summa qaytarilib ketishi
+    mumkin. Mos % topilmasa, None qaytariladi va chaqiruvchi formula bilan
+    taxminiy hisoblashga o'tadi (va bu ogohlantiriladi)."""
     rows = load_harbiy_jadvali()
     model_guess = (model_guess or "").upper()
     modification_guess = (modification_guess or "").upper()
@@ -56,6 +66,19 @@ def find_harbiy_row(model_guess, modification_guess, price, tolerance=10_000):
         candidates = [r for r in rows if r["model"] in model_guess or model_guess in r["model"]]
         if not candidates:
             return None
+
+    if down_pct is not None:
+        pct_matches = [r for r in candidates if abs(r["down_pct"] - down_pct) <= 0.01]
+        if not pct_matches:
+            # Shartnomadagi % jadvaldagi hech bir variantga mos kelmadi —
+            # noto'g'ri summani qaytarmaslik uchun jim qolamiz.
+            return None
+        candidates = pct_matches
+
+    if term_months is not None:
+        term_matches = [r for r in candidates if r["term_months"] == term_months]
+        if term_matches:
+            candidates = term_matches
 
     # Prefer one whose modification string overlaps the guess
     for r in candidates:
