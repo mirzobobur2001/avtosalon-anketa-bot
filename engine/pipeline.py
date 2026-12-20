@@ -1,0 +1,63 @@
+"""PDF -> matn -> tahlil -> hisob-kitob -> to'ldirilgan anketa (docx).
+
+Bu modul butun jarayonni bitta funksiyaga birlashtiradi, shunda uni
+istalgan interfeys (Telegram bot, CLI, boshqa skript) chaqira oladi.
+"""
+import io
+import os
+
+import pdfplumber
+
+from .contract_parser import parse_contract, ParseError
+from .compute import compute_insurance
+from .anketa import build_anketa
+
+
+class PipelineError(Exception):
+    pass
+
+
+def extract_pdf_text(pdf_bytes: bytes) -> str:
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        return "\n".join(page.extract_text() or "" for page in pdf.pages)
+
+
+def process_contract_pdf(pdf_bytes: bytes, out_dir: str) -> dict:
+    """Natija: {"contract_data":..., "insurance":..., "docx_path":..., "warnings": [...]}"""
+    text = extract_pdf_text(pdf_bytes)
+    if not text.strip():
+        raise PipelineError(
+            "PDF ichidan matn o'qib bo'lmadi (skan qilingan rasm bo'lishi mumkin)."
+        )
+
+    try:
+        contract_data = parse_contract(text)
+    except ParseError as e:
+        raise PipelineError(f"Shartnomadan ma'lumot ajratib bo'lmadi: {e}")
+
+    insurance = compute_insurance(contract_data)
+
+    warnings = []
+    if "formula" in insurance["source"]:
+        warnings.append(
+            "Diqqat: bu shartnoma uchun tayyor jadvalda mos qator topilmadi, "
+            "shuning uchun summalar FORMULA bilan taxminiy hisoblandi. "
+            "Iltimos, tekshirib chiqing!"
+        )
+    if contract_data.get("category") == "noma'lum":
+        warnings.append(
+            "Diqqat: shartnoma raqamidan xaridor toifasini (harbiy/oddiy) aniqlab bo'lmadi."
+        )
+
+    safe_name = "".join(
+        c for c in contract_data["buyer_full_name"].split()[0] if c.isalnum()
+    ) or "xaridor"
+    out_path = os.path.join(out_dir, f"ariza-anketa-{safe_name}.docx")
+    build_anketa(contract_data, insurance, out_path)
+
+    return {
+        "contract_data": contract_data,
+        "insurance": insurance,
+        "docx_path": out_path,
+        "warnings": warnings,
+    }
