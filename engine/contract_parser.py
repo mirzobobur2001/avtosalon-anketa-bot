@@ -16,6 +16,15 @@ class ParseError(Exception):
     pass
 
 
+class NotAContractError(ParseError):
+    """PDF matni avtosalon shartnomasiga o'xshamaydi (masalan: chek, boshqa hujjat).
+
+    Bu holatda botda foydalanuvchiga xatolik xabari ko'rsatilmaydi — guruhda
+    chek yoki boshqa PDF yuborilishi tabiiy holat, shuning uchun sukut saqlanadi.
+    """
+    pass
+
+
 def _search(pattern, text, group=1, flags=re.IGNORECASE | re.DOTALL):
     m = re.search(pattern, text, flags)
     if not m:
@@ -29,7 +38,7 @@ def parse_contract(text: str) -> dict:
     # --- Shartnoma raqami ---
     contract_no = _search(r"№\s*([\w\-]+?)\s*-?\s*сонли\s*ШАРТНОМА", text)
     if not contract_no:
-        raise ParseError("Shartnoma raqami topilmadi")
+        raise NotAContractError("Shartnoma raqami topilmadi")
     data["contract_no"] = contract_no
 
     # --- Toifa: shartnoma raqamining охиридаги harflar ---

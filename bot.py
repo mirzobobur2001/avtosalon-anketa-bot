@@ -23,7 +23,7 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import Application, MessageHandler, CommandHandler, ContextTypes, filters
 
-from engine.pipeline import process_contract_pdf, PipelineError
+from engine.pipeline import process_contract_pdf, PipelineError, NotAContract
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
@@ -46,48 +46,53 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not doc or not (doc.file_name or "").lower().endswith(".pdf"):
         return  # faqat PDF fayllarga javob beramiz, boshqa fayllarni e'tiborsiz qoldiramiz
 
-    status_msg = await update.message.reply_text("Shartnoma qabul qilindi, qayta ishlanmoqda...")
-
     try:
         tg_file = await doc.get_file()
         pdf_bytes = bytes(await tg_file.download_as_bytearray())
-
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            result = process_contract_pdf(pdf_bytes, tmp_dir)
-
-            cd = result["contract_data"]
-            ins = result["insurance"]
-
-            caption_lines = [
-                f"✅ Shartnoma: {cd.get('contract_no')}",
-                f"Xaridor: {cd.get('buyer_full_name')}",
-                f"Avtomobil: {cd.get('vehicle_model')}",
-                f"Narx: {int(cd.get('total_price')):,} so'm",
-                f"Sug'urta summasi: {int(ins['insured_sum']):,} so'm",
-                f"Sug'urta badali: {int(ins['zalog']):,} so'm",
-            ]
-            if result["warnings"]:
-                caption_lines.append("")
-                caption_lines.extend(f"⚠️ {w}" for w in result["warnings"])
-
-            caption = "\n".join(caption_lines)
-
-            with open(result["docx_path"], "rb") as f:
-                await update.message.reply_document(
-                    document=f,
-                    filename=os.path.basename(result["docx_path"]),
-                    caption=caption,
-                )
-
-        await status_msg.delete()
-
-    except PipelineError as e:
-        await status_msg.edit_text(f"❌ Xatolik: {e}")
     except Exception:
-        logger.exception("Kutilmagan xatolik")
-        await status_msg.edit_text(
-            "❌ Kutilmagan xatolik yuz berdi. Shartnomani qo'lda tekshirib ko'ring."
-        )
+        logger.exception("Faylni yuklab olishda xatolik")
+        return
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
+            result = process_contract_pdf(pdf_bytes, tmp_dir)
+        except NotAContract:
+            # Bu PDF avtosalon shartnomasiga o'xshamaydi (chek, boshqa hujjat va h.k.) —
+            # guruhda bunday fayllar ham yuborilishi mumkin, shuning uchun jim o'tkazib yuboramiz.
+            return
+        except PipelineError as e:
+            await update.message.reply_text(f"❌ Xatolik: {e}")
+            return
+        except Exception:
+            logger.exception("Kutilmagan xatolik")
+            await update.message.reply_text(
+                "❌ Kutilmagan xatolik yuz berdi. Shartnomani qo'lda tekshirib ko'ring."
+            )
+            return
+
+        cd = result["contract_data"]
+        ins = result["insurance"]
+
+        caption_lines = [
+            f"✅ Shartnoma: {cd.get('contract_no')}",
+            f"Xaridor: {cd.get('buyer_full_name')}",
+            f"Avtomobil: {cd.get('vehicle_model')}",
+            f"Narx: {int(cd.get('total_price')):,} so'm",
+            f"Sug'urta summasi: {int(ins['insured_sum']):,} so'm",
+            f"Sug'urta badali: {int(ins['zalog']):,} so'm",
+        ]
+        if result["warnings"]:
+            caption_lines.append("")
+            caption_lines.extend(f"⚠️ {w}" for w in result["warnings"])
+
+        caption = "\n".join(caption_lines)
+
+        with open(result["docx_path"], "rb") as f:
+            await update.message.reply_document(
+                document=f,
+                filename=os.path.basename(result["docx_path"]),
+                caption=caption,
+            )
 
 
 def main():

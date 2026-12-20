@@ -8,12 +8,20 @@ import os
 
 import pdfplumber
 
-from .contract_parser import parse_contract, ParseError
+from .contract_parser import parse_contract, ParseError, NotAContractError
 from .compute import compute_insurance
 from .anketa import build_anketa
 
 
 class PipelineError(Exception):
+    pass
+
+
+class NotAContract(PipelineError):
+    """PDF avtosalon shartnomasiga o'xshamaydi (chek yoki boshqa hujjat bo'lishi mumkin).
+
+    Botda bu holat xatolik sifatida ko'rsatilmaydi — jim o'tkazib yuboriladi.
+    """
     pass
 
 
@@ -32,6 +40,8 @@ def process_contract_pdf(pdf_bytes: bytes, out_dir: str) -> dict:
 
     try:
         contract_data = parse_contract(text)
+    except NotAContractError:
+        raise NotAContract("Bu PDF avtosalon shartnomasiga o'xshamaydi")
     except ParseError as e:
         raise PipelineError(f"Shartnomadan ma'lumot ajratib bo'lmadi: {e}")
 
