@@ -7,6 +7,7 @@ import math
 
 from .harbiy_jadvali import find_harbiy_row
 from .oddiy_jadvali import find_oddiy_row
+from .special_cases import find_special_case
 
 HARBIY_RATE = 0.007  # 0.35% x 2 (fin risk + zalog)
 ODDIY_RATE = 0.008   # 0.4% x 2
@@ -102,6 +103,24 @@ def compute_insurance(contract_data: dict, manual_down_payment=None) -> dict:
     actual_down_pct = (
         (price - financed_from_schedule) / price if financed_from_schedule is not None else down_pct
     )
+
+    # Narx + bosh to'lov + muddat ANIQ bir oldindan kelishilgan kombinatsiyaga
+    # mos kelsa, standart jadval/formula o'rniga shu qat'iy belgilangan
+    # badaldan foydalanamiz (bk. engine/special_cases.py).
+    down_payment_amount = (
+        price - financed_from_schedule if financed_from_schedule is not None else None
+    )
+    special = find_special_case(price, down_payment_amount, term_months)
+    if special:
+        return {
+            "insured_sum": financed_from_schedule,
+            "zalog": special["zalog"],
+            "fin_risk": 50_000,
+            "total_premium": special["zalog"] + 50_000,
+            "source": "maxsus holat (qo'lda belgilangan)",
+            "down_pct": actual_down_pct,
+            "term_months": term_months,
+        }
 
     if category == "harbiy":
         row = find_harbiy_row(model, model, price, actual_down_pct, term_months)
