@@ -107,7 +107,11 @@ def parse_contract(text: str) -> dict:
     data["down_pct"] = float(down_pct) / 100.0 if down_pct else None
 
     # --- Bo'lib to'lash muddati (oy) ---
-    term = _search(r"(\d+)\s*\([^)]*\)\s*календар ой давомида", text)
+    # Diqqat: PDF matnga aylantirilganda "календар" va "ой давомида" orasida
+    # qator ko'chishi (line-wrap) bo'lishi mumkin (masalan "...60 (oltmish)
+    # календар\nой давомида..."), shuning uchun so'zlar orasida oddiy bo'shliq
+    # emas, har qanday bo'shliq belgisi (\s+, \n ham) kutiladi.
+    term = _search(r"(\d+)\s*\([^)]*\)\s*календар\s+ой\s+давомида", text)
     data["term_months"] = int(term) if term else None
 
     # --- Oylik to'lov summasi (to'lov jadvalining birinchi qatoridan) ---
