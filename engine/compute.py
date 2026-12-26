@@ -74,7 +74,12 @@ def _formula_fallback(price, down_pct, term_months, category, financed_override=
     }
 
 
-def compute_insurance(contract_data: dict) -> dict:
+def compute_insurance(contract_data: dict, manual_down_payment=None) -> dict:
+    """manual_down_payment berilsa (so'mda) — bu avtosalon xodimi/agent tomonidan
+    guruhda alohida ko'rsatilgan HAQIQIY bosh to'lov summasi bo'lib, shartnomaning
+    o'z to'lov jadvalidan hisoblangan summadan ustun qo'yiladi (xaridor
+    shartnomada ko'rsatilgandan ham, jadvaldan chiqqandan ham ko'proq to'lagan
+    holatlar uchun)."""
     category = contract_data.get("category")
     price = contract_data["total_price"]
     model = contract_data.get("vehicle_model", "")
@@ -82,12 +87,18 @@ def compute_insurance(contract_data: dict) -> dict:
     down_pct = contract_data.get("down_pct")
     term_months = contract_data.get("term_months")
 
-    # To'lov jadvalidan hisoblangan haqiqiy moliyalashtirilgan summa bor bo'lsa,
-    # undan aniq boshlang'ich to'lov foizini chiqaramiz — jadval bilan solishtirish
-    # va formula fallback shu aniqroq % asosida ishlaydi.
-    financed_from_schedule = _financed_from_schedule(
-        price, contract_data.get("monthly_payment"), term_months
-    )
+    if manual_down_payment is not None:
+        # Qo'lda ko'rsatilgan bosh to'lov — shartnoma/jadval ma'lumotlaridan ustun.
+        financed_from_schedule = price - manual_down_payment
+        if financed_from_schedule <= 0 or financed_from_schedule > price:
+            financed_from_schedule = None
+    else:
+        # To'lov jadvalidan hisoblangan haqiqiy moliyalashtirilgan summa bor bo'lsa,
+        # undan aniq boshlang'ich to'lov foizini chiqaramiz — jadval bilan solishtirish
+        # va formula fallback shu aniqroq % asosida ishlaydi.
+        financed_from_schedule = _financed_from_schedule(
+            price, contract_data.get("monthly_payment"), term_months
+        )
     actual_down_pct = (
         (price - financed_from_schedule) / price if financed_from_schedule is not None else down_pct
     )
